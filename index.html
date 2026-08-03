@@ -1,0 +1,1699 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>What this page already knows about you</title>
+<style>
+  /* Self-hosted fonts — no third party */
+  @font-face {
+    font-family: 'IBM Plex Mono';
+    font-style: normal;
+    font-weight: 300;
+    font-display: swap;
+    src: url('fonts/ibm-plex-mono-v20-latin_latin-ext-300.woff2') format('woff2');
+  }
+  @font-face {
+    font-family: 'IBM Plex Mono';
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url('fonts/ibm-plex-mono-v20-latin_latin-ext-regular.woff2') format('woff2');
+  }
+  @font-face {
+    font-family: 'IBM Plex Mono';
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+    src: url('fonts/ibm-plex-mono-v20-latin_latin-ext-500.woff2') format('woff2');
+  }
+  @font-face {
+    font-family: 'EB Garamond';
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url('fonts/eb-garamond-v32-latin_latin-ext-regular.woff2') format('woff2');
+  }
+  @font-face {
+    font-family: 'EB Garamond';
+    font-style: italic;
+    font-weight: 400;
+    font-display: swap;
+    src: url('fonts/eb-garamond-v32-latin_latin-ext-italic.woff2') format('woff2');
+  }
+  @font-face {
+    font-family: 'EB Garamond';
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+    src: url('fonts/eb-garamond-v32-latin_latin-ext-500.woff2') format('woff2');
+  }
+
+  :root {
+    --bg: #0a0a0a;
+    --bg-soft: #131313;
+    --ink: #e8e6e1;
+    --ink-dim: #8a8780;
+    --ink-faint: #4a4842;
+    --redact: #c1372f;
+    --gold: #c8965a;
+    --rule: #1f1e1c;
+    --mono: 'IBM Plex Mono', ui-monospace, monospace;
+    --serif: 'EB Garamond', 'Times New Roman', serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--mono);
+    font-weight: 300;
+    font-size: 15px;
+    line-height: 1.6;
+    overflow-x: hidden;
+    cursor: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  /* Custom cursor — the watcher */
+  .cursor {
+    position: fixed;
+    top: 0; left: 0;
+    width: 10px; height: 10px;
+    border: 1px solid var(--ink);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 9999;
+    transform: translate(-50%, -50%);
+    mix-blend-mode: difference;
+    transition: width .2s, height .2s, background .2s;
+  }
+  .cursor-ring {
+    position: fixed;
+    top: 0; left: 0;
+    width: 36px; height: 36px;
+    border: 1px solid var(--gold);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 9998;
+    transform: translate(-50%, -50%);
+    transition: transform .35s cubic-bezier(.2,.6,.2,1), width .3s, height .3s;
+  }
+
+  /* HUD — vitals corner */
+  .hud {
+    position: fixed;
+    top: 18px;
+    right: 22px;
+    font-family: var(--mono);
+    font-size: 10px;
+    line-height: 1.5;
+    color: var(--ink-dim);
+    text-align: right;
+    z-index: 100;
+    letter-spacing: .04em;
+    user-select: none;
+  }
+  .hud .hud-label { color: var(--ink-faint); }
+  .hud .hud-val { color: var(--ink); }
+  .hud-rec {
+    display: inline-block;
+    width: 6px; height: 6px;
+    background: var(--redact);
+    border-radius: 50%;
+    margin-right: 6px;
+    animation: blink 1.4s infinite;
+    vertical-align: middle;
+  }
+  @keyframes blink { 50% { opacity: .2; } }
+
+  .brand {
+    position: fixed;
+    top: 18px;
+    left: 22px;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: .25em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+    z-index: 100;
+  }
+  .brand b { color: var(--redact); font-weight: 500; }
+
+  /* Sections */
+  section {
+    min-height: 100vh;
+    padding: 14vh min(12vw, 200px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    position: relative;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .act-num {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--ink-faint);
+    letter-spacing: .3em;
+    margin-bottom: 24px;
+    text-transform: uppercase;
+  }
+
+  .act-title {
+    font-family: var(--serif);
+    font-weight: 400;
+    font-style: italic;
+    font-size: clamp(38px, 6vw, 78px);
+    line-height: 1;
+    letter-spacing: -.01em;
+    color: var(--gold);
+    margin-bottom: 48px;
+    max-width: 14ch;
+  }
+  .act-title em { color: var(--redact); font-style: italic; }
+
+  .observer {
+    font-family: var(--mono);
+    font-size: clamp(15px, 1.4vw, 18px);
+    line-height: 1.75;
+    max-width: 72ch;
+    color: var(--ink);
+  }
+  .observer p { margin-bottom: 1.2em; }
+  .observer p::before {
+    content: "› ";
+    color: var(--ink-faint);
+  }
+  .observer .fact {
+    color: var(--redact);
+    background: rgba(193, 55, 47, 0.08);
+    padding: 1px 6px;
+    margin: 0 -2px;
+  }
+  .observer .dim { color: var(--ink-dim); }
+
+  /* Opening — hero */
+  .hero {
+    align-items: flex-start;
+  }
+  .hero-line {
+    font-family: var(--serif);
+    font-size: clamp(40px, 7vw, 96px);
+    line-height: 1.05;
+    font-weight: 400;
+    max-width: 18ch;
+    margin-bottom: 32px;
+    color: var(--gold);
+  }
+  .hero-line .you {
+    color: var(--redact);
+    font-style: italic;
+  }
+  .hero-sub {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--ink-dim);
+    letter-spacing: .15em;
+    text-transform: uppercase;
+    max-width: 48ch;
+  }
+  .scroll-cue {
+    position: absolute;
+    bottom: 32px;
+    left: min(12vw, 200px);
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--ink-faint);
+    letter-spacing: .25em;
+    text-transform: uppercase;
+    animation: drift 2.4s ease-in-out infinite;
+  }
+  @keyframes drift {
+    0%, 100% { transform: translateY(0); opacity: .5; }
+    50% { transform: translateY(6px); opacity: 1; }
+  }
+
+  /* Fade-in on scroll */
+  .reveal {
+    opacity: 0;
+    transform: translateY(20px);
+    transition: opacity 1.2s ease, transform 1.2s ease;
+  }
+  .reveal.in {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* Final act */
+  .turn {
+    background: #000;
+    align-items: flex-start;
+  }
+  .turn .act-title {
+    color: var(--gold);
+    max-width: 20ch;
+  }
+  .turn-final {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: clamp(28px, 4vw, 48px);
+    line-height: 1.25;
+    max-width: 22ch;
+    margin-top: 64px;
+    color: var(--gold);
+  }
+  .turn-final em { color: var(--redact); }
+
+  .footer-note {
+    margin-top: 80px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--ink-dim);
+    max-width: 56ch;
+    letter-spacing: .02em;
+  }
+  .footer-note a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--ink-faint); }
+
+  /* Dossier button */
+  .dossier-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: 56px;
+    padding: 18px 24px;
+    background: transparent;
+    border: 1px solid var(--redact);
+    color: var(--ink);
+    font-family: var(--mono);
+    font-size: 13px;
+    letter-spacing: .15em;
+    text-transform: uppercase;
+    cursor: none;
+    transition: background .25s, color .25s, transform .25s;
+    position: relative;
+  }
+  .dossier-btn:hover { background: var(--redact); color: #000; }
+  .dossier-btn .db-stamp {
+    display: inline-block;
+    width: 8px; height: 8px;
+    background: var(--redact);
+    border-radius: 50%;
+    animation: blink 1.4s infinite;
+  }
+  .dossier-btn:hover .db-stamp { background: #000; }
+  .dossier-btn .db-sub {
+    display: block;
+    font-size: 9px;
+    color: var(--ink-faint);
+    letter-spacing: .25em;
+    margin-top: 4px;
+  }
+  .dossier-btn:hover .db-sub { color: rgba(0,0,0,.6); }
+  @media (max-width: 720px) { .dossier-btn { cursor: pointer; } }
+
+  /* Fingerprint visualization */
+  .fingerprint-canvas {
+    margin-top: 24px;
+    padding: 16px;
+    border: 1px solid var(--rule);
+    background: var(--bg-soft);
+    display: inline-block;
+  }
+  .fp-row {
+    display: flex;
+    gap: 24px;
+    font-size: 12px;
+    margin-bottom: 4px;
+  }
+  .fp-row .fp-label { color: var(--ink-faint); width: 140px; }
+  .fp-row .fp-value { color: var(--ink); font-feature-settings: 'tnum'; }
+
+  /* Mouse trail dots get drawn to a canvas behind */
+  .trail-canvas {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+    opacity: .35;
+  }
+
+  /* Idle warning */
+  .idle-pulse {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(circle at center, transparent 40%, rgba(200, 150, 90, 0.10) 100%);
+    opacity: 0;
+    transition: opacity 1.5s;
+    z-index: 50;
+  }
+  .idle-pulse.show { opacity: 1; }
+
+  /* Observer's notebook */
+  .notebook {
+    position: fixed;
+    bottom: 18px;
+    left: 22px;
+    width: 320px;
+    max-height: 180px;
+    overflow: hidden;
+    font-family: var(--mono);
+    font-size: 10px;
+    line-height: 1.7;
+    color: var(--ink-dim);
+    z-index: 100;
+    pointer-events: none;
+    letter-spacing: .02em;
+    mask-image: linear-gradient(to top, black 60%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to top, black 60%, transparent 100%);
+  }
+  .notebook .nb-head {
+    color: var(--ink-faint);
+    text-transform: uppercase;
+    letter-spacing: .25em;
+    margin-bottom: 6px;
+    font-size: 9px;
+  }
+  .notebook .nb-line {
+    opacity: 0;
+    animation: nbIn .6s forwards;
+  }
+  .notebook .nb-line .nb-ts { color: var(--ink-faint); margin-right: 8px; }
+  .notebook .nb-line .nb-alert { color: var(--redact); }
+  @keyframes nbIn { to { opacity: 1; } }
+
+  /* Copy alert */
+  .copy-alert {
+    position: fixed;
+    bottom: 18px;
+    right: 22px;
+    max-width: 340px;
+    padding: 12px 14px;
+    background: rgba(193, 55, 47, 0.08);
+    border-left: 2px solid var(--redact);
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--ink);
+    z-index: 200;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: opacity .4s, transform .4s;
+    pointer-events: none;
+  }
+  .copy-alert.show { opacity: 1; transform: translateY(0); }
+  .copy-alert .ca-head {
+    color: var(--redact);
+    font-size: 9px;
+    letter-spacing: .25em;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  .copy-alert .ca-text {
+    color: var(--ink);
+    font-style: italic;
+    max-height: 60px;
+    overflow: hidden;
+  }
+
+  @media (max-width: 720px) {
+    .notebook { display: none; }
+    body { cursor: auto; }
+    .cursor, .cursor-ring { display: none; }
+    section { padding: 14vh 7vw; }
+    .hud { font-size: 9px; }
+    .brand { font-size: 9px; }
+  }
+</style>
+</head>
+<body>
+
+<canvas class="trail-canvas" id="trail"></canvas>
+<div class="idle-pulse" id="idlePulse"></div>
+<div class="cursor-ring" id="cursorRing"></div>
+<div class="cursor" id="cursor"></div>
+
+<div class="brand"><span class="hud-rec"></span>PANOPTES · <b>LIVE</b></div>
+<div class="hud" id="hud">
+  <div><span class="hud-label">session</span> <span class="hud-val" id="hud-time">0:00</span></div>
+  <div><span class="hud-label">cursor</span> <span class="hud-val" id="hud-dist">0 px</span></div>
+  <div><span class="hud-label">events</span> <span class="hud-val" id="hud-events">0</span></div>
+  <div><span class="hud-label">idle</span> <span class="hud-val" id="hud-idle">0.0s</span></div>
+  <div><span class="hud-label">looked away</span> <span class="hud-val" id="hud-away">0×</span></div>
+</div>
+
+<aside class="notebook" id="notebook" aria-hidden="true">
+  <div class="nb-head">observer's notebook</div>
+  <div id="nb-log"></div>
+</aside>
+
+<div class="copy-alert" id="copyAlert">
+  <div class="ca-head">⚠ subject copied text</div>
+  <div class="ca-text" id="copyText"></div>
+</div>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="act-num">00 · ARRIVAL</div>
+  <h1 class="hero-line" id="heroLine">Hello. <span class="you">You</span> just gave me everything.</h1>
+  <p class="hero-sub" id="heroSub">No cookies. No consent banner. Nothing clicked.<br>Scroll to see what your browser said about you on the way in.</p>
+  <script>
+    // Returning visitor check — runs before paint completes
+    try {
+      const last = localStorage.getItem('_obs_visit');
+      if (last) {
+        const ago = Date.now() - parseInt(last, 10);
+        const days = Math.floor(ago / 86400000);
+        const hours = Math.floor(ago / 3600000);
+        const mins = Math.floor(ago / 60000);
+        let when;
+        if (days >= 1) when = days === 1 ? 'It has been a day.' : `It has been ${days} days.`;
+        else if (hours >= 1) when = hours === 1 ? 'It has been an hour.' : `It has been ${hours} hours.`;
+        else if (mins >= 2) when = `It has been ${mins} minutes.`;
+        else when = 'You only just left.';
+        document.getElementById('heroLine').innerHTML =
+          '<span class="you">Welcome back.</span>';
+        document.getElementById('heroSub').innerHTML =
+          when + '<br>I remembered.';
+      }
+      localStorage.setItem('_obs_visit', String(Date.now()));
+    } catch (e) {}
+  </script>
+  <div class="scroll-cue">↓ scroll</div>
+</section>
+
+<!-- ACT 1: ARRIVAL -->
+<section class="reveal">
+  <div class="act-num">01 · ON ARRIVAL</div>
+  <h2 class="act-title">You did not arrive <em>silently</em>.</h2>
+  <div class="observer">
+    <p>You opened this page at <span class="fact" id="arrival-time">—</span>.</p>
+    <p>Your computer's clock says it's <span class="fact" id="local-time">—</span> where you are.</p>
+    <p>Your browser told me you prefer to read in <span class="fact" id="lang">—</span>.</p>
+    <p id="history-line">You had already visited <span class="fact" id="history-depth">—</span> in this tab before arriving here.</p>
+    <p id="referrer-line" style="display:none;">You came here from <span class="fact" id="referrer-display">—</span>.</p>
+    <p>Your display is in <span class="fact" id="color-scheme">—</span>.</p>
+    <p id="reduced-motion-line" style="display:none;">You have asked your system to reduce motion.</p>
+    <p class="dim">None of this required a single interaction. Before you had scrolled, clicked, or read a word, your browser had already answered. You did not see the question.</p>
+  </div>
+</section>
+
+<!-- ACT 2: DEVICE -->
+<section class="reveal">
+  <div class="act-num">02 · THE DEVICE</div>
+  <h2 class="act-title">I know what you're <em>using</em>.</h2>
+  <div class="observer">
+    <p>You're using <span class="fact" id="browser">—</span> on <span class="fact" id="os">—</span>.</p>
+    <p>Your screen is <span class="fact" id="screen">—</span>, and the window you're reading this in is <span class="fact" id="viewport">—</span>.</p>
+    <p>Your device has <span class="fact" id="cores">—</span> CPU cores and roughly <span class="fact" id="memory">—</span> of memory.</p>
+    <p id="battery-line" style="display:none;">Your battery is at <span class="fact" id="battery">—</span><span id="charging-state"></span>.</p>
+    <p>Your internet feels like <span class="fact" id="connection">—</span> from here.</p>
+    <p class="dim">A site can ask the graphics card to identify itself. The subject has said: <span class="fact" id="gpu">—</span>. That string alone is often enough to single them out from a crowd.</p>
+  </div>
+</section>
+
+<!-- ACT 3: PLACE -->
+<section class="reveal">
+  <div class="act-num">03 · THE PLACE</div>
+  <h2 class="act-title">I know roughly <em>where</em> you are.</h2>
+  <div class="observer">
+    <p>Your timezone is <span class="fact" id="tz">—</span>.</p>
+    <p>That puts you somewhere near <span class="fact" id="tz-city">—</span>.</p>
+    <p>Your system formats numbers like a <span class="fact" id="locale">—</span> reader. Your currency, by default, would be <span class="fact" id="currency">—</span>.</p>
+    <p class="dim">I have not asked for your location once. I do not need to. If I added a single tracking pixel from any large ad network, they would pair this with your IP address. That narrows the map from a country to a street.</p>
+  </div>
+</section>
+
+<!-- ACT 4: BEHAVIOR -->
+<section class="reveal">
+  <div class="act-num">04 · WHAT YOU'RE DOING</div>
+  <h2 class="act-title">I am watching <em>now</em>.</h2>
+  <div class="observer">
+    <p>You have been here for <span class="fact" id="time-on-page">—</span>.</p>
+    <p>Your cursor has travelled <span class="fact" id="mouse-dist">—</span> across this page.</p>
+    <p>You have clicked <span class="fact" id="click-count">0 times</span> and pressed <span class="fact" id="key-count">0 keys</span>.</p>
+    <p>You have scrolled past <span class="fact" id="scroll-pct">—</span> of what I've written so far.</p>
+    <p>You have scrolled back up <span class="fact" id="scroll-reversals">0 times</span>.</p>
+    <p class="dim">Every figure above updates in real time, because I am measuring it in real time. Most pages on the open web do the same thing. They just don't show you the numbers.</p>
+  </div>
+</section>
+
+<!-- ACT 5: PERIPHERALS -->
+<section class="reveal">
+  <div class="act-num">05 · WHAT IS PLUGGED IN</div>
+  <h2 class="act-title">I know what is <em>connected</em> to you.</h2>
+  <div class="observer">
+    <p>Right now, your computer reports <span class="fact" id="cams">—</span> and <span class="fact" id="mics">—</span> attached to it.</p>
+    <p>Your operating system has <span class="fact" id="voices">—</span> installed for speech — which is usually a better guess at the languages you actually speak than anything you typed.</p>
+    <p>You are interacting with this page through a screen that accepts <span class="fact" id="touch">—</span>.</p>
+    <p id="permissions-line" style="display:none;"><span class="fact" id="permissions-text">—</span></p>
+    <p class="dim">I cannot turn the camera on without asking. I do not need to. The fact that you own one, how many you own, and what the operating system calls them is enough to make you more identifiable in a crowd of users than you were a paragraph ago.</p>
+  </div>
+</section>
+
+<!-- ACT 6: WHEN YOU LOOK AWAY -->
+<section class="reveal">
+  <div class="act-num">06 · WHEN YOU THINK I'M NOT LOOKING</div>
+  <h2 class="act-title">I notice when you <em>look away</em>.</h2>
+  <div class="observer">
+    <p>You have switched tabs or windows <span class="fact" id="away-count">0 times</span>.</p>
+    <p>Your longest absence so far was <span class="fact" id="away-longest">0 seconds</span>. <span class="dim" id="away-comment"></span></p>
+    <p>You have tried to right-click <span class="fact" id="rclick">0 times</span>. You have selected text on this page <span class="fact" id="select-count">0 times</span>.</p>
+    <p>You clicked on the highlighted text <span class="fact" id="fact-clicks">0 times</span>.</p>
+    <p>You lingered longest on <span class="fact" id="pause-section">—</span>.</p>
+    <p id="dnt-line">You <span class="fact" id="dnt-status">—</span>.</p>
+    <p id="copy-line" style="display:none;">At <span class="fact" id="copy-time">—</span> you copied a phrase. I kept it: <em class="fact" id="copy-keep">—</em></p>
+    <p class="dim">A page can watch the moment your attention leaves it. It can change its title bar to lure you back. It can pause its tracking so the numbers don't look strange. It can also do the opposite: keep counting the seconds you were gone, and sell that figure to whoever wants to know how distractible you are.</p>
+  </div>
+</section>
+
+<!-- ACT 7: FINGERPRINT -->
+<section class="reveal">
+  <div class="act-num">07 · THE FINGERPRINT</div>
+  <h2 class="act-title">I can pick you out of a <em>crowd</em>.</h2>
+  <div class="observer">
+    <p>From the things above — your fonts, your screen, your GPU, your timezone, your language, the way your browser draws a single pixel — I can derive a number that is almost certainly unique to you.</p>
+    <div class="fingerprint-canvas">
+      <div class="fp-row"><span class="fp-label">canvas hash</span> <span class="fp-value" id="fp-canvas">computing…</span></div>
+      <div class="fp-row"><span class="fp-label">user-agent hash</span> <span class="fp-value" id="fp-ua">—</span></div>
+      <div class="fp-row"><span class="fp-label">composite id</span> <span class="fp-value" id="fp-composite">—</span></div>
+    </div>
+    <p style="margin-top:20px;" class="dim">The first number comes from asking your browser to draw invisible text and shapes to a hidden canvas, then reading back the exact pixels it produced — fonts, GPU, and rendering quirks make that pattern close to unique. The second is a fingerprint of the single string your browser announces on every request: engine, version, platform. The third folds both together with your screen, your cores, your timezone, and your GPU into one number — the one most sites would actually keep.</p>
+    <p style="margin-top:32px;" class="dim">Clear your cookies. Open a private window. Switch networks. The number above will follow you. This is how you are recognised across sites that have never met you before. Some things fade if you leave them alone long enough. This isn't one of them.</p>
+  </div>
+</section>
+
+<!-- THE TURN -->
+<section class="turn reveal">
+  <div class="act-num" style="color: var(--redact);">08 · THE POINT</div>
+  <h2 class="act-title">None of this required <em>permission</em>.</h2>
+  <div class="observer">
+    <p>I am a single page. I have set zero cookies. I have phoned no servers. Everything above was visible to me the instant your browser said hello.</p>
+    <p>A normal commercial webpage loads between twenty and a hundred third-party scripts before you've finished blinking. Each of them can see what I just showed you. Most of them will also drop a cookie, contact a server, and write you into a profile that they sell.</p>
+    <p>That profile knows your device, your place, your habits. Everything I showed you. And a great deal more, because they've been collecting it across thousands of other sites you've visited this year.</p>
+    <p style="margin-top: 2em;">And then there are the places online that did not need to deduce any of this. You handed it to them. Your face, from every angle, across a decade. The names of the people you grew up with. The rooms of your home. The hours you cannot sleep. The things that make you laugh, and the things that make you furious, measured to the second. The drafts you wrote and deleted before anyone else saw them — they kept those too.</p>
+    <p>You did not call it surveillance. You called it <em style="color: var(--redact); font-style: italic;">being seen</em>. Nothing fades.</p>
+  </div>
+  <div class="turn-final">
+    You weren't tracked here.<br>
+    You are tracked <em>everywhere else.</em>
+  </div>
+
+  <p style="margin-top: 24px; font-family: var(--mono); font-size: 13px; color: var(--ink-dim); max-width: 48ch; letter-spacing: .02em;">
+    Most pages do not have the <em style="color: var(--ink); font-style: italic;">decency</em> to tell you.
+  </p>
+
+  <p id="nativeGreeting" style="display:none; margin-top: 32px; font-family: var(--serif); font-style: italic; font-size: 22px; color: var(--ink); letter-spacing: .02em;"></p>
+
+  <button class="dossier-btn" id="dossierBtn" type="button">
+    <span class="db-stamp"></span>
+    <span>
+      Open your dossier
+      <span class="db-sub">print or save as PDF · for your records</span>
+    </span>
+  </button>
+
+  <div class="footer-note">
+    Built as a demonstration. No data left your browser. View source if you'd like to see exactly what was read. Every fact above came from a public web API any site can call.
+    <br><br>
+    This page stores a single timestamp in your browser so it can recognise return visits. Nothing else is kept. Nothing leaves your device.
+  </div>
+</section>
+
+<script>
+(() => {
+  'use strict';
+
+  // ===== Config =====
+  const TIMING = {
+    HUD_TICK_MS: 100,
+    AMBIENT_TICK_MS: 2000,
+    IDLE_PULSE_SEC: 3,
+    IDLE_NOTE_SEC: 8,
+    IDLE_NOTE_COOLDOWN_MS: 12000,
+    STILL_THERE_SEC: 30,
+    COPY_ALERT_MS: 4500,
+    REVEAL_THRESHOLD: 0.15,
+    SECTION_THRESHOLD: 0.5,
+    FINGERPRINT_DELAY_MS: 200,
+    SECTION_OBSERVE_DELAY_MS: 500,
+    DAY_MS: 86400000,
+    HOUR_MS: 3600000,
+    MIN_MS: 60000,
+    NOTEBOOK_MAX_LINES: 12
+  };
+
+  // ===== Helpers =====
+  const $ = (id) => document.getElementById(id);
+  const pad = (n, w) => String(n).padStart(w, '0');
+  const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+  const fmtTime = (s) => `${Math.floor(s / 60)}:${pad(Math.floor(s % 60), 2)}`;
+  const pickField = (id) => ($(id)?.textContent || '—').trim();
+
+  // ===== State =====
+  const startTime = Date.now();
+  let mouseDist = 0;
+  let lastMouse = null;
+  let lastMoveTime = Date.now();
+  let clicks = 0;
+  let keys = 0;
+  let events = 0;
+  let maxScroll = 0;
+  let awayCount = 0;
+  let awayStart = null;
+  let longestAway = 0;
+  let rightClicks = 0;
+  let selectCount = 0;
+  let lastCopy = null;
+  let scrollReversals = 0;
+  let factClicks = 0;
+  let lastScrollY = 0;
+  let lastScrollDir = null;
+  const sectionDwells = {};
+  const originalTitle = document.title;
+
+  // ===== DOM cache =====
+  const els = {
+    cursor: $('cursor'),
+    ring: $('cursorRing'),
+    trailCanvas: $('trail'),
+    idlePulse: $('idlePulse'),
+    nbLog: $('nb-log'),
+    copyAlert: $('copyAlert'),
+    copyText: $('copyText'),
+    // HUD
+    hudTime: $('hud-time'),
+    hudDist: $('hud-dist'),
+    hudEvents: $('hud-events'),
+    hudIdle: $('hud-idle'),
+    hudAway: $('hud-away'),
+    // Live behaviour fields
+    timeOnPage: $('time-on-page'),
+    mouseDistField: $('mouse-dist'),
+    clickCount: $('click-count'),
+    keyCount: $('key-count'),
+    scrollPct: $('scroll-pct'),
+    // Away fields
+    awayCount: $('away-count'),
+    awayLongest: $('away-longest'),
+    awayComment: $('away-comment'),
+    rclick: $('rclick'),
+    selectCount: $('select-count'),
+    copyLine: $('copy-line'),
+    copyTime: $('copy-time'),
+    copyKeep: $('copy-keep'),
+    scrollReversals: $('scroll-reversals'),
+    factClicks: $('fact-clicks'),
+    pauseSection: $('pause-section'),
+    // Greeting
+    nativeGreeting: $('nativeGreeting')
+  };
+
+  const allSections = Array.from(document.querySelectorAll('section'));
+  const actNames = {
+    '00':'arrival', '01':'on arrival', '02':'the device',
+    '03':'the place', '04':'what you\'re doing', '05':'what is plugged in',
+    '06':'when you think I\'m not looking', '07':'the fingerprint', '08':'the point'
+  };
+
+  // ===== Cursor =====
+  const trailCtx = els.trailCanvas.getContext('2d');
+  function sizeCanvas() {
+    els.trailCanvas.width = window.innerWidth;
+    els.trailCanvas.height = window.innerHeight;
+  }
+  sizeCanvas();
+  window.addEventListener('resize', sizeCanvas);
+
+  document.addEventListener('mousemove', (e) => {
+    events++;
+    els.cursor.style.transform = `translate(${e.clientX}px, ${e.clientY}px) translate(-50%, -50%)`;
+    els.ring.style.transform = `translate(${e.clientX}px, ${e.clientY}px) translate(-50%, -50%)`;
+    if (lastMouse) {
+      const dx = e.clientX - lastMouse.x;
+      const dy = e.clientY - lastMouse.y;
+      mouseDist += Math.sqrt(dx * dx + dy * dy);
+      trailCtx.fillStyle = 'rgba(193, 55, 47, 0.35)';
+      trailCtx.beginPath();
+      trailCtx.arc(e.clientX, e.clientY, 1.2, 0, Math.PI * 2);
+      trailCtx.fill();
+    }
+    lastMouse = { x: e.clientX, y: e.clientY };
+    lastMoveTime = Date.now();
+  });
+
+  document.addEventListener('click', (e) => {
+    clicks++; events++;
+    if (e.target.classList.contains('fact')) factClicks++;
+  });
+  document.addEventListener('keydown', () => { keys++; events++; });
+
+  // Do Not Track
+  $('dnt-status').textContent = navigator.doNotTrack === '1'
+    ? 'asked not to be tracked. I noted that, too'
+    : 'have not asked not to be tracked';
+
+  // Right-click attempts (don't actually block — just note)
+  document.addEventListener('contextmenu', () => { rightClicks++; logNote('subject attempted to right-click'); });
+
+  // Text selection
+  document.addEventListener('selectionchange', () => {
+    const sel = window.getSelection().toString();
+    if (sel.length > 3) {
+      selectCount++;
+    }
+  });
+
+  // Copy capture
+  document.addEventListener('copy', () => {
+    const text = window.getSelection().toString().trim();
+    if (!text) return;
+    lastCopy = { text, at: new Date() };
+    const truncated = text.length > 140 ? text.slice(0, 140) + '…' : text;
+    els.copyText.textContent = '"' + truncated + '"';
+    els.copyAlert.classList.add('show');
+    setTimeout(() => els.copyAlert.classList.remove('show'), TIMING.COPY_ALERT_MS);
+    const short = text.length > 40 ? text.slice(0, 40) + '…' : text;
+    logNote('subject copied: "' + short + '"', true);
+    // populate act 6
+    els.copyLine.style.display = '';
+    els.copyTime.textContent = lastCopy.at.toLocaleTimeString();
+    const display = text.length > 80 ? text.slice(0, 80) + '…' : text;
+    els.copyKeep.textContent = '"' + display + '"';
+  });
+
+  // Tab visibility — the lure
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      awayCount++;
+      awayStart = Date.now();
+      document.title = 'come back.';
+      logNote('subject looked away', true);
+    } else {
+      if (awayStart) {
+        const gone = (Date.now() - awayStart) / 1000;
+        if (gone > longestAway) longestAway = gone;
+        logNote('subject returned after ' + gone.toFixed(1) + 's');
+        awayStart = null;
+      }
+      document.title = originalTitle;
+    }
+  });
+
+  // ===== Observer's notebook =====
+  const noteHistory = [];
+  function logNote(text, alert = false) {
+    const ts = new Date().toTimeString().slice(0, 8);
+    const div = document.createElement('div');
+    div.className = 'nb-line';
+    div.innerHTML = `<span class="nb-ts">${ts}</span>` +
+      (alert ? `<span class="nb-alert">${escapeHtml(text)}</span>` : escapeHtml(text));
+    els.nbLog.appendChild(div);
+    noteHistory.push(text);
+    while (els.nbLog.children.length > TIMING.NOTEBOOK_MAX_LINES) {
+      els.nbLog.removeChild(els.nbLog.firstChild);
+    }
+  }
+
+  // Ambient observations
+  logNote('subject arrived');
+  setTimeout(() => logNote('observing cursor patterns'), 2400);
+  let lastSection = null;
+  const sectionObserver = new IntersectionObserver((entries) => {
+    entries.forEach((e) => {
+      if (e.isIntersecting && e.intersectionRatio > TIMING.SECTION_THRESHOLD) {
+        const num = e.target.querySelector('.act-num');
+        if (num && num.textContent !== lastSection) {
+          lastSection = num.textContent;
+          logNote('reading: ' + num.textContent.toLowerCase());
+        }
+      }
+    });
+  }, { threshold: [TIMING.SECTION_THRESHOLD] });
+  setTimeout(() => {
+    document.querySelectorAll('section').forEach((s) => sectionObserver.observe(s));
+  }, TIMING.SECTION_OBSERVE_DELAY_MS);
+
+  // Periodic ambient notes based on state
+  let lastIdleNote = 0;
+  let stillThereFired = false;
+  setInterval(() => {
+    const idle = (Date.now() - lastMoveTime) / 1000;
+    if (idle > TIMING.IDLE_NOTE_SEC && Date.now() - lastIdleNote > TIMING.IDLE_NOTE_COOLDOWN_MS) {
+      logNote('subject is still — ' + Math.floor(idle) + 's', true);
+      lastIdleNote = Date.now();
+    }
+    if (idle > TIMING.STILL_THERE_SEC && !stillThereFired) {
+      logNote('still there?', true);
+      stillThereFired = true;
+    }
+    if (idle < 2) stillThereFired = false;
+  }, TIMING.AMBIENT_TICK_MS);
+
+  // ===== HUD =====
+  setInterval(() => {
+    const sec = (Date.now() - startTime) / 1000;
+    const idle = (Date.now() - lastMoveTime) / 1000;
+    els.hudTime.textContent = fmtTime(sec);
+    els.hudDist.textContent = `${Math.round(mouseDist).toLocaleString()} px`;
+    els.hudEvents.textContent = events.toLocaleString();
+    els.hudIdle.textContent = idle.toFixed(1) + 's';
+    els.hudAway.textContent = awayCount + '×';
+    els.idlePulse.classList.toggle('show', idle > TIMING.IDLE_PULSE_SEC);
+
+    // Behavior section
+    els.timeOnPage.textContent = sec < 60
+      ? `${Math.floor(sec)} seconds`
+      : `${Math.floor(sec / 60)} min ${Math.floor(sec % 60)} sec`;
+    els.mouseDistField.textContent = `${Math.round(mouseDist).toLocaleString()} pixels`;
+    els.clickCount.textContent = `${clicks} time${clicks === 1 ? '' : 's'}`;
+    els.keyCount.textContent = `${keys} key${keys === 1 ? '' : 's'}`;
+    els.scrollPct.textContent = `${Math.round(maxScroll * 100)}%`;
+    els.scrollReversals.textContent = `${scrollReversals} time${scrollReversals === 1 ? '' : 's'}`;
+    els.factClicks.textContent = `${factClicks} time${factClicks === 1 ? '' : 's'}`;
+
+    // Section dwell tracking
+    let bestSection = null, bestVis = 0;
+    allSections.forEach(s => {
+      const r = s.getBoundingClientRect();
+      const vis = Math.max(0, Math.min(r.bottom, window.innerHeight) - Math.max(r.top, 0));
+      if (vis > bestVis) { bestVis = vis; bestSection = s; }
+    });
+    if (bestSection) {
+      const num = bestSection.querySelector('.act-num');
+      if (num) {
+        const key = num.textContent.trim().split('·')[0].trim();
+        sectionDwells[key] = (sectionDwells[key] || 0) + TIMING.HUD_TICK_MS;
+        const longest = Object.entries(sectionDwells).reduce((a, b) => b[1] > a[1] ? b : a);
+        els.pauseSection.textContent = actNames[longest[0]] || longest[0];
+      }
+    }
+
+    // Act 6 — when you look away
+    els.awayCount.textContent = `${awayCount} time${awayCount === 1 ? '' : 's'}`;
+    els.awayLongest.textContent = longestAway < 1 ? 'still here' : `${longestAway.toFixed(1)} seconds`;
+    if (awayCount === 0) els.awayComment.textContent = '— you have not left yet.';
+    else if (longestAway < 5) els.awayComment.textContent = '— a glance, nothing more.';
+    else if (longestAway < 20) els.awayComment.textContent = '— long enough to check something else.';
+    else els.awayComment.textContent = '— I kept counting.';
+    els.rclick.textContent = `${rightClicks} time${rightClicks === 1 ? '' : 's'}`;
+    els.selectCount.textContent = `${selectCount} time${selectCount === 1 ? '' : 's'}`;
+  }, TIMING.HUD_TICK_MS);
+
+  window.addEventListener('scroll', () => {
+    const currentY = window.scrollY;
+    const dir = currentY > lastScrollY ? 'down' : currentY < lastScrollY ? 'up' : lastScrollDir;
+    if (dir === 'up' && lastScrollDir === 'down') scrollReversals++;
+    lastScrollDir = dir;
+    lastScrollY = currentY;
+    const sc = currentY / (document.body.scrollHeight - window.innerHeight);
+    if (sc > maxScroll) maxScroll = sc;
+  });
+
+  // ===== Reveal on scroll =====
+  const revealObserver = new IntersectionObserver((entries) => {
+    entries.forEach((e) => { if (e.isIntersecting) e.target.classList.add('in'); });
+  }, { threshold: TIMING.REVEAL_THRESHOLD });
+  document.querySelectorAll('.reveal').forEach((el) => revealObserver.observe(el));
+
+  // ===== Act 1: Arrival =====
+  const now = new Date();
+  $('arrival-time').textContent =
+    now.toLocaleString(undefined, { weekday:'long', hour:'2-digit', minute:'2-digit', second:'2-digit' });
+  setInterval(() => {
+    $('local-time').textContent =
+      new Date().toLocaleTimeString();
+  }, 1000);
+  $('lang').textContent =
+    (navigator.language || 'unknown') +
+    (navigator.languages && navigator.languages.length > 1
+      ? ` (also: ${navigator.languages.slice(1, 3).join(', ')})` : '');
+
+  const histDepth = window.history.length - 1;
+  if (histDepth > 0) {
+    $('history-depth').textContent = histDepth === 1 ? '1 other page' : `${histDepth} other pages`;
+  } else {
+    $('history-line').style.display = 'none';
+  }
+
+  if (document.referrer) {
+    try {
+      $('referrer-display').textContent = new URL(document.referrer).hostname;
+      $('referrer-line').style.display = '';
+    } catch (e) {}
+  }
+
+  $('color-scheme').textContent = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark mode' : 'light mode';
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) $('reduced-motion-line').style.display = '';
+
+  // ===== Act 2: Device =====
+  function detectBrowser() {
+    const ua = navigator.userAgent;
+    if (/Edg\//.test(ua)) return 'Edge';
+    if (/OPR\//.test(ua)) return 'Opera';
+    if (navigator.brave) return 'Brave';
+    if (/Chrome\//.test(ua)) return 'Chrome';
+    if (/Firefox\//.test(ua)) return 'Firefox';
+    if (/Safari\//.test(ua)) return 'Safari';
+    return 'an unidentified browser';
+  }
+  function detectOS() {
+    const ua = navigator.userAgent;
+    if (/Windows NT 10/.test(ua)) return 'Windows 10/11';
+    if (/Windows/.test(ua)) return 'Windows';
+    if (/Mac OS X/.test(ua)) return 'macOS';
+    if (/Android/.test(ua)) return 'Android';
+    if (/iPhone|iPad/.test(ua)) return 'iOS';
+    if (/Linux/.test(ua)) return 'Linux';
+    return 'an unknown system';
+  }
+  $('browser').textContent = detectBrowser();
+  $('os').textContent = detectOS();
+  $('screen').textContent =
+    `${screen.width} × ${screen.height} px (${window.devicePixelRatio || 1}× pixel ratio)`;
+  function setViewport() {
+    $('viewport').textContent =
+      `${window.innerWidth} × ${window.innerHeight} px`;
+  }
+  setViewport();
+  window.addEventListener('resize', setViewport);
+  $('cores').textContent =
+    (navigator.hardwareConcurrency || '?') + (navigator.hardwareConcurrency ? '' : ' (hidden)');
+  $('memory').textContent =
+    navigator.deviceMemory ? `${navigator.deviceMemory} GB` : 'a value your browser hides';
+
+  if (navigator.getBattery) {
+    navigator.getBattery().then(b => {
+      // Some browsers return fake data for privacy — suppress rather than lie
+      if (b.level === 1 && b.charging && b.chargingTime === 0 && b.dischargingTime === Infinity) return;
+      $('battery-line').style.display = '';
+      const update = () => {
+        $('battery').textContent = Math.round(b.level * 100) + '%';
+        $('charging-state').textContent = b.charging ? ' and charging' : ', not charging';
+      };
+      update();
+      b.addEventListener('levelchange', update);
+      b.addEventListener('chargingchange', update);
+    }).catch(() => {});
+  }
+
+  const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  $('connection').textContent = conn
+    ? `${conn.effectiveType || 'unknown'} (~${conn.downlink || '?'} Mbps)`
+    : 'a connection your browser will not describe';
+
+  // GPU
+  let gpu = 'a graphics card your browser hides';
+  try {
+    const gl = document.createElement('canvas').getContext('webgl');
+    if (gl) {
+      const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      if (dbg) gpu = gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL);
+    }
+  } catch (e) {}
+  $('gpu').textContent = gpu;
+
+  // ===== Act 3: Place =====
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'unknown';
+  $('tz').textContent = tz;
+  const city = tz.split('/').pop().replace(/_/g, ' ');
+  $('tz-city').textContent = city;
+  const locale = navigator.language || 'unknown';
+  $('locale').textContent = locale;
+  try {
+    const currency = new Intl.NumberFormat(locale, { style:'currency', currency:'USD' })
+      .formatToParts(1).find(p => p.type === 'currency')?.value || '$';
+    // Better: derive from region
+    const region = (locale.split('-')[1] || '').toUpperCase();
+    const regionCurrency = {
+      US:'USD', GB:'GBP', EU:'EUR', DE:'EUR', FR:'EUR', ES:'EUR', IT:'EUR',
+      JP:'JPY', CN:'CNY', IN:'INR', BR:'BRL', CA:'CAD', AU:'AUD', MX:'MXN',
+      KR:'KRW', RU:'RUB', CH:'CHF', SE:'SEK', NO:'NOK', DK:'DKK', PL:'PLN',
+      TR:'TRY', ZA:'ZAR', SG:'SGD', HK:'HKD', NZ:'NZD', IE:'EUR', NL:'EUR'
+    };
+    $('currency').textContent = regionCurrency[region] || currency;
+  } catch (e) {
+    $('currency').textContent = 'derivable from your locale';
+  }
+
+  // ===== Act 5: Peripherals =====
+  if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
+    navigator.mediaDevices.enumerateDevices().then(devices => {
+      const cams = devices.filter(d => d.kind === 'videoinput').length;
+      const mics = devices.filter(d => d.kind === 'audioinput').length;
+      $('cams').textContent =
+        cams === 0 ? 'no cameras' : `${cams} camera${cams===1?'':'s'}`;
+      $('mics').textContent =
+        mics === 0 ? 'no microphones' : `${mics} microphone${mics===1?'':'s'}`;
+    }).catch(() => {
+      $('cams').textContent = 'cameras (count hidden)';
+      $('mics').textContent = 'microphones (count hidden)';
+    });
+  } else {
+    $('cams').textContent = 'cameras (unknown)';
+    $('mics').textContent = 'microphones (unknown)';
+  }
+
+  // ===== Native greeting — by location =====
+  const tzMap = {
+    // Europe
+    'Europe/London': { lang:'en', city:'London' },
+    'Europe/Dublin': { lang:'en', city:'Dublin' },
+    'Europe/Paris': { lang:'fr', city:'Paris' },
+    'Europe/Berlin': { lang:'de', city:'Berlin' },
+    'Europe/Madrid': { lang:'es', city:'Madrid' },
+    'Europe/Rome': { lang:'it', city:'Roma' },
+    'Europe/Amsterdam': { lang:'nl', city:'Amsterdam' },
+    'Europe/Brussels': { lang:'fr', city:'Bruxelles' },
+    'Europe/Lisbon': { lang:'pt', city:'Lisboa' },
+    'Europe/Athens': { lang:'el', city:'Αθήνα' },
+    'Europe/Moscow': { lang:'ru', city:'Москва' },
+    'Europe/Kiev': { lang:'uk', city:'Київ' },
+    'Europe/Kyiv': { lang:'uk', city:'Київ' },
+    'Europe/Warsaw': { lang:'pl', city:'Warszawa' },
+    'Europe/Prague': { lang:'cs', city:'Praha' },
+    'Europe/Vienna': { lang:'de', city:'Wien' },
+    'Europe/Zurich': { lang:'de', city:'Zürich' },
+    'Europe/Stockholm': { lang:'sv', city:'Stockholm' },
+    'Europe/Oslo': { lang:'no', city:'Oslo' },
+    'Europe/Copenhagen': { lang:'da', city:'København' },
+    'Europe/Helsinki': { lang:'fi', city:'Helsinki' },
+    'Europe/Istanbul': { lang:'tr', city:'İstanbul' },
+    'Europe/Budapest': { lang:'hu', city:'Budapest' },
+    'Europe/Bucharest': { lang:'ro', city:'București' },
+    'Europe/Sofia': { lang:'bg', city:'София' },
+    // Asia
+    'Asia/Tokyo': { lang:'ja', city:'東京' },
+    'Asia/Shanghai': { lang:'zh', city:'上海' },
+    'Asia/Hong_Kong': { lang:'zh', city:'香港' },
+    'Asia/Taipei': { lang:'zh', city:'台北' },
+    'Asia/Seoul': { lang:'ko', city:'서울' },
+    'Asia/Bangkok': { lang:'th', city:'กรุงเทพ' },
+    'Asia/Singapore': { lang:'en', city:'Singapore' },
+    'Asia/Jakarta': { lang:'id', city:'Jakarta' },
+    'Asia/Manila': { lang:'en', city:'Manila' },
+    'Asia/Kuala_Lumpur': { lang:'ms', city:'Kuala Lumpur' },
+    'Asia/Ho_Chi_Minh': { lang:'vi', city:'Hồ Chí Minh' },
+    'Asia/Saigon': { lang:'vi', city:'Hồ Chí Minh' },
+    'Asia/Kolkata': { lang:'hi', city:'कोलकाता' },
+    'Asia/Karachi': { lang:'ur', city:'کراچی' },
+    'Asia/Dhaka': { lang:'bn', city:'ঢাকা' },
+    'Asia/Dubai': { lang:'ar', city:'دبي' },
+    'Asia/Riyadh': { lang:'ar', city:'الرياض' },
+    'Asia/Qatar': { lang:'ar', city:'الدوحة' },
+    'Asia/Jerusalem': { lang:'he', city:'ירושלים' },
+    'Asia/Tel_Aviv': { lang:'he', city:'תל אביב' },
+    'Asia/Tehran': { lang:'fa', city:'تهران' },
+    'Asia/Beirut': { lang:'ar', city:'بيروت' },
+    'Asia/Baghdad': { lang:'ar', city:'بغداد' },
+    // Africa
+    'Africa/Cairo': { lang:'ar', city:'القاهرة' },
+    'Africa/Lagos': { lang:'en', city:'Lagos' },
+    'Africa/Johannesburg': { lang:'en', city:'Johannesburg' },
+    'Africa/Nairobi': { lang:'sw', city:'Nairobi' },
+    'Africa/Casablanca': { lang:'ar', city:'الدار البيضاء' },
+    'Africa/Algiers': { lang:'ar', city:'الجزائر' },
+    'Africa/Tunis': { lang:'ar', city:'تونس' },
+    // Americas
+    'America/New_York': { lang:'en', city:'New York' },
+    'America/Los_Angeles': { lang:'en', city:'Los Angeles' },
+    'America/Chicago': { lang:'en', city:'Chicago' },
+    'America/Denver': { lang:'en', city:'Denver' },
+    'America/Phoenix': { lang:'en', city:'Phoenix' },
+    'America/Detroit': { lang:'en', city:'Detroit' },
+    'America/Boston': { lang:'en', city:'Boston' },
+    'America/Toronto': { lang:'en', city:'Toronto' },
+    'America/Vancouver': { lang:'en', city:'Vancouver' },
+    'America/Montreal': { lang:'fr', city:'Montréal' },
+    'America/Halifax': { lang:'en', city:'Halifax' },
+    'America/Mexico_City': { lang:'es', city:'Ciudad de México' },
+    'America/Sao_Paulo': { lang:'pt', city:'São Paulo' },
+    'America/Buenos_Aires': { lang:'es', city:'Buenos Aires' },
+    'America/Argentina/Buenos_Aires': { lang:'es', city:'Buenos Aires' },
+    'America/Lima': { lang:'es', city:'Lima' },
+    'America/Bogota': { lang:'es', city:'Bogotá' },
+    'America/Santiago': { lang:'es', city:'Santiago' },
+    'America/Havana': { lang:'es', city:'La Habana' },
+    'America/Caracas': { lang:'es', city:'Caracas' },
+    'America/Panama': { lang:'es', city:'Panamá' },
+    // Oceania
+    'Australia/Sydney': { lang:'en', city:'Sydney' },
+    'Australia/Melbourne': { lang:'en', city:'Melbourne' },
+    'Australia/Brisbane': { lang:'en', city:'Brisbane' },
+    'Australia/Perth': { lang:'en', city:'Perth' },
+    'Pacific/Auckland': { lang:'en', city:'Auckland' },
+    'Pacific/Honolulu': { lang:'en', city:'Honolulu' }
+  };
+  const greetingsBy = {
+    en:'Hello', es:'Hola', fr:'Bonjour', de:'Guten Tag', it:'Ciao',
+    pt:'Olá', nl:'Hallo', sv:'Hej', no:'Hei', da:'Hej', fi:'Hei',
+    pl:'Dzień dobry', cs:'Dobrý den', hu:'Üdvözlöm', ro:'Salut',
+    el:'Γεια σου', ru:'Здравствуйте', uk:'Вітаю', bg:'Здравейте',
+    tr:'Merhaba', ar:'مرحباً', he:'שלום', fa:'سلام',
+    hi:'नमस्ते', ur:'السلام علیکم', bn:'নমস্কার', ta:'வணக்கம்',
+    zh:'你好', ja:'こんにちは', ko:'안녕하세요',
+    th:'สวัสดี', vi:'Xin chào', id:'Halo', ms:'Hai', sw:'Habari'
+  };
+  const rtl = new Set(['ar','he','fa','ur']);
+
+  function showGreeting(lang, city) {
+    const el = $('nativeGreeting');
+    if (!el || el.dataset.set === '1') return;
+    const greet = greetingsBy[lang] || 'Hello';
+    const comma = (lang === 'zh' || lang === 'ja') ? '、'
+                 : (lang === 'ar' || lang === 'fa' || lang === 'ur') ? '، '
+                 : ', ';
+    const period = (lang === 'zh' || lang === 'ja') ? '。'
+                  : (lang === 'hi' || lang === 'bn') ? '।'
+                  : '.';
+    el.textContent = greet + comma + city + period;
+    el.dir = rtl.has(lang) ? 'rtl' : 'ltr';
+    el.style.display = '';
+    el.dataset.set = '1';
+  }
+
+  // Try timezone first — runs immediately
+  (function pickByTimezone() {
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const entry = tzMap[tz];
+      if (entry) showGreeting(entry.lang, entry.city);
+    } catch (e) {}
+  })();
+
+  function loadVoices() {
+    const voices = window.speechSynthesis ? speechSynthesis.getVoices() : [];
+    if (voices.length === 0) {
+      $('voices').textContent = window.speechSynthesis
+        ? 'voices it will not reveal yet'
+        : 'a count your browser will not share';
+      return;
+    }
+    const langs = [...new Set(voices.map(v => v.lang.split('-')[0]))];
+    const langNames = {
+      en:'English', es:'Spanish', fr:'French', de:'German', it:'Italian', pt:'Portuguese',
+      ru:'Russian', zh:'Chinese', ja:'Japanese', ko:'Korean', ar:'Arabic', hi:'Hindi',
+      nl:'Dutch', sv:'Swedish', no:'Norwegian', nb:'Norwegian', da:'Danish', fi:'Finnish',
+      pl:'Polish', tr:'Turkish', he:'Hebrew', th:'Thai', vi:'Vietnamese', id:'Indonesian',
+      cs:'Czech', hu:'Hungarian', ro:'Romanian', el:'Greek', uk:'Ukrainian', ca:'Catalan',
+      ms:'Malay', ta:'Tamil', bn:'Bengali', ur:'Urdu', fa:'Persian', bg:'Bulgarian',
+      sk:'Slovak', hr:'Croatian', sr:'Serbian', af:'Afrikaans'
+    };
+    const named = langs.map(l => langNames[l] || l).filter(Boolean);
+    const shown = named.slice(0, 6);
+    const extra = named.length - shown.length;
+    $('voices').textContent =
+      `${voices.length} voices, covering ${shown.join(', ')}` +
+      (extra > 0 ? ` and ${extra} more` : '');
+
+    // Voice fallback — only if timezone didn't match
+    const el = $('nativeGreeting');
+    if (el && el.dataset.set !== '1') {
+      const priority = ['ar','zh','ja','ko','hi','ru','he','th','el','uk','ta','bn',
+                        'vi','tr','pl','cs','pt','it','es','fr','de','nl','sv'];
+      const browserLang = (navigator.language || 'en').split('-')[0];
+      const pick = priority.find(l => langs.includes(l) && l !== browserLang && l !== 'en');
+      if (pick && greetingsBy[pick]) {
+        el.textContent = greetingsBy[pick] + '.';
+        el.dir = rtl.has(pick) ? 'rtl' : 'ltr';
+        el.style.display = '';
+        el.dataset.set = '1';
+      }
+    }
+  }
+  loadVoices();
+  if (window.speechSynthesis) {
+    speechSynthesis.onvoiceschanged = loadVoices;
+  }
+
+  const tp = navigator.maxTouchPoints || 0;
+  $('touch').textContent =
+    tp === 0 ? 'a mouse, not fingers' :
+    tp === 1 ? 'one finger at a time (a phone, perhaps)' :
+    `up to ${tp} simultaneous touches`;
+
+  // Permissions already decided, for this browser, before I asked anything
+  if (navigator.permissions && navigator.permissions.query) {
+    const permDescriptors = [
+      { name: 'camera', label: 'camera' },
+      { name: 'microphone', label: 'microphone' },
+      { name: 'geolocation', label: 'location' },
+      { name: 'notifications', label: 'notifications' }
+    ];
+    Promise.all(permDescriptors.map((p) => {
+      try {
+        return navigator.permissions.query({ name: p.name })
+          .then((status) => ({ label: p.label, state: status.state }))
+          .catch(() => null);
+      } catch (e) {
+        return Promise.resolve(null);
+      }
+    })).then((results) => {
+      const known = results.filter(Boolean);
+      if (known.length === 0) return;
+      const granted = known.filter((r) => r.state === 'granted');
+      const denied = known.filter((r) => r.state === 'denied');
+      let text, note;
+      if (granted.length) {
+        const list = granted.map((r) => r.label).join(' and ');
+        text = `This browser has already granted ${list} access to a site before. I didn't have to ask — the answer was on file.`;
+        note = 'found a standing permission: ' + list + ' already granted';
+      } else if (denied.length) {
+        const list = denied.map((r) => r.label).join(' and ');
+        text = `You've said no to ${list} before, on some other site. That refusal is stored right where a "yes" would have been.`;
+        note = 'found a standing permission: ' + list + ' already denied';
+      } else {
+        text = 'None of these have been decided for this browser yet. But the moment you click "allow" or "block" anywhere, it is remembered permanently, per site — and I can read that memory without asking.';
+        note = 'checked stored permissions — camera, microphone, location, notifications all undecided';
+      }
+      $('permissions-text').textContent = text;
+      $('permissions-line').style.display = '';
+      logNote(note, granted.length > 0);
+    });
+  }
+
+  // ===== Act 7: Fingerprint =====
+  function hash(str) {
+    let h = 5381;
+    for (let i = 0; i < str.length; i++) h = ((h << 5) + h) + str.charCodeAt(i);
+    return (h >>> 0).toString(16).padStart(8, '0');
+  }
+
+  function canvasFingerprint() {
+    try {
+      const c = document.createElement('canvas');
+      c.width = 240; c.height = 60;
+      const ctx = c.getContext('2d');
+      ctx.textBaseline = 'top';
+      ctx.font = '14px "Arial"';
+      ctx.fillStyle = '#f60';
+      ctx.fillRect(125, 1, 62, 20);
+      ctx.fillStyle = '#069';
+      ctx.fillText('the quick brown fox 🦊', 2, 15);
+      ctx.fillStyle = 'rgba(102,204,0,0.7)';
+      ctx.fillText('jumped over the lazy dog', 4, 30);
+      return hash(c.toDataURL());
+    } catch (e) {
+      return 'blocked';
+    }
+  }
+
+  setTimeout(() => {
+    const fp = canvasFingerprint();
+    const uaH = hash(navigator.userAgent);
+    const composite = hash([
+      fp, uaH, screen.width, screen.height,
+      navigator.hardwareConcurrency, tz, locale, gpu
+    ].join('|'));
+    $('fp-canvas').textContent = fp;
+    $('fp-ua').textContent = uaH;
+    $('fp-composite').textContent = composite;
+  }, TIMING.FINGERPRINT_DELAY_MS);
+
+  // Hide cursor when leaving window
+  document.addEventListener('mouseleave', () => {
+    els.cursor.style.opacity = 0; els.ring.style.opacity = 0;
+  });
+  document.addEventListener('mouseenter', () => {
+    els.cursor.style.opacity = 1; els.ring.style.opacity = 1;
+  });
+
+  // ===== Dossier generation =====
+  function collectDossierData() {
+    const fpComposite = pickField('fp-composite');
+    const fpCanvas = pickField('fp-canvas');
+    const fpUA = pickField('fp-ua');
+
+    // Deterministic case number derived from fingerprint
+    const fpInt = parseInt(fpComposite, 16) || Math.floor(Math.random() * 1e10);
+    const year = new Date().getFullYear();
+    const caseNum = `${year}/${pad(fpInt % 100000, 5)}-${pad((fpInt >> 8) % 1000, 3)}`;
+
+    const sessionSec = Math.floor((Date.now() - startTime) / 1000);
+    const sessionStr = `${Math.floor(sessionSec / 60)}m ${sessionSec % 60}s`;
+
+    const notebookEntries = noteHistory.length
+      ? noteHistory.map((n, i) =>
+          `<div class="entry"><span class="ts">${pad(i + 1, 3)}</span> ${escapeHtml(n)}</div>`
+        ).join('')
+      : '<div class="entry redacted">— no annotations recorded —</div>';
+
+    return {
+      fpComposite, fpCanvas, fpUA,
+      caseNum,
+      stamp: new Date().toUTCString(),
+      sessionStr,
+      notebookEntries,
+      referrer: document.referrer,
+      lastCopyText: lastCopy ? lastCopy.text : null
+    };
+  }
+
+  function renderDossierHtml(d) {
+    return `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>SUBJECT FILE ${d.caseNum}</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: 'Courier New', Courier, monospace;
+    color: #1a1a1a;
+    background: #f4ede0;
+    background-image:
+      repeating-linear-gradient(0deg, rgba(0,0,0,0.02) 0, rgba(0,0,0,0.02) 1px, transparent 1px, transparent 22px),
+      radial-gradient(circle at 20% 30%, rgba(120,80,30,0.05), transparent 60%),
+      radial-gradient(circle at 80% 70%, rgba(120,80,30,0.04), transparent 50%);
+    font-size: 10pt;
+    line-height: 1.45;
+    margin: 0;
+    padding: 30px 36px 60px;
+    max-width: 820px;
+    margin: 0 auto;
+    position: relative;
+  }
+  .stamp {
+    position: absolute;
+    top: 80px;
+    right: 30px;
+    transform: rotate(8deg);
+    border: 3px solid #b22; color: #b22;
+    padding: 6px 18px;
+    font-family: 'Courier New', Courier, monospace; font-weight: 700;
+    font-size: 22pt;
+    font-weight: 700;
+    letter-spacing: .15em;
+    opacity: .78;
+    pointer-events: none;
+  }
+  .stamp small { display:block; font-size: 9pt; letter-spacing: .3em; text-align: center; margin-top: 2px; }
+  .stamp-2 {
+    position: absolute;
+    top: 360px;
+    left: -10px;
+    transform: rotate(-6deg);
+    border: 2px solid #1a1a1a; color: #1a1a1a;
+    padding: 4px 14px;
+    font-family: 'Courier New', Courier, monospace; font-weight: 700;
+    font-size: 11pt;
+    letter-spacing: .2em;
+    opacity: .55;
+    pointer-events: none;
+  }
+  header {
+    border-bottom: 2px solid #1a1a1a;
+    padding-bottom: 14px;
+    margin-bottom: 22px;
+  }
+  .h-top {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    font-size: 8pt; letter-spacing: .2em; text-transform: uppercase;
+    color: #444; margin-bottom: 10px;
+  }
+  h1 {
+    font-family: 'Courier New', Courier, monospace; font-weight: 700;
+    font-size: 22pt;
+    margin: 0 0 4px;
+    letter-spacing: .04em;
+  }
+  .h-sub { font-size: 9pt; color: #666; letter-spacing: .2em; text-transform: uppercase; }
+
+  .meta-grid {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 32px;
+    margin: 18px 0 26px;
+    font-size: 9pt;
+  }
+  .meta-grid .row { border-bottom: 1px dotted #888; padding: 4px 0; display:flex; justify-content: space-between; gap: 12px; }
+  .meta-grid .row .lbl { color: #555; text-transform: uppercase; letter-spacing: .12em; font-size: 8pt; }
+  .meta-grid .row .val { color: #000; font-weight: 500; text-align: right; }
+
+  h2 {
+    font-family: 'Courier New', Courier, monospace; font-weight: 700;
+    font-size: 12pt;
+    margin: 22px 0 8px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid #1a1a1a;
+    letter-spacing: .08em;
+  }
+  h2 .num { color: #b22; margin-right: 10px; font-weight: 400; }
+
+  .field {
+    display: flex; gap: 14px;
+    padding: 5px 0;
+    border-bottom: 1px dotted #aaa;
+    align-items: baseline;
+  }
+  .field .k {
+    flex: 0 0 180px;
+    font-size: 8.5pt;
+    color: #555;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+  }
+  .field .v {
+    flex: 1;
+    color: #000;
+    font-weight: 500;
+    word-break: break-word;
+  }
+  .field .v.redacted {
+    background: #1a1a1a;
+    color: #1a1a1a;
+    user-select: none;
+  }
+
+  .fp-block {
+    background: rgba(0,0,0,.04);
+    border-left: 3px solid #b22;
+    padding: 10px 14px;
+    margin: 10px 0;
+    font-size: 9pt;
+  }
+  .fp-block .fp-id {
+    font-size: 14pt;
+    font-weight: 600;
+    letter-spacing: .15em;
+    color: #b22;
+    margin-bottom: 4px;
+  }
+
+  .log {
+    font-size: 8.5pt;
+    background: rgba(0,0,0,.03);
+    padding: 10px 14px;
+    border: 1px dashed #888;
+    margin: 8px 0;
+    max-height: none;
+  }
+  .log .entry { padding: 1px 0; }
+  .log .entry .ts { color: #b22; margin-right: 10px; font-weight: 500; }
+  .log .entry.redacted { color: #888; font-style: italic; }
+
+  footer {
+    margin-top: 30px;
+    border-top: 1px solid #1a1a1a;
+    padding-top: 12px;
+    font-size: 8pt;
+    color: #444;
+    line-height: 1.5;
+  }
+  footer .disclaimer {
+    margin-top: 10px;
+    font-style: italic;
+    color: #666;
+  }
+  .barcode {
+    margin-top: 16px;
+    font-family: 'Libre Barcode 39', monospace;
+    font-size: 28pt;
+    letter-spacing: 0;
+    color: #000;
+    text-align: center;
+  }
+  .signature-row {
+    display: flex; justify-content: space-between; margin-top: 22px; gap: 30px;
+    font-size: 8pt;
+  }
+  .sig {
+    flex: 1;
+    border-top: 1px solid #000;
+    padding-top: 4px;
+    text-transform: uppercase;
+    letter-spacing: .15em;
+    color: #555;
+  }
+  .sig .sig-name {
+    font-family: 'Courier New', Courier, monospace; font-weight: 700;
+    font-size: 11pt;
+    color: #1a1a1a;
+    margin-bottom: 6px;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+
+  .print-bar {
+    position: fixed; top: 0; left: 0; right: 0;
+    background: #1a1a1a; color: #f4ede0;
+    padding: 10px 16px;
+    font-size: 11px; letter-spacing: .15em; text-transform: uppercase;
+    display: flex; justify-content: space-between; align-items: center;
+    z-index: 999;
+  }
+  .print-bar button {
+    background: #b22; color: #fff; border: none;
+    padding: 8px 18px; font-family: inherit; font-size: 11px;
+    letter-spacing: .15em; text-transform: uppercase; cursor: pointer;
+  }
+  .print-bar button:hover { background: #d33; }
+  @media print {
+    .print-bar { display: none; }
+    body { padding-top: 30px; }
+  }
+</style>
+</head>
+<body>
+  <div class="print-bar">
+    <span>◉ subject file generated · save as PDF to keep</span>
+    <button onclick="window.print()">⎙ Print / Save PDF</button>
+  </div>
+
+  <div class="stamp">CONFIDENTIAL<small>EYES ONLY</small></div>
+  <div class="stamp-2">FILE ACCESSED</div>
+
+  <header>
+    <div class="h-top">
+      <span>Form 33-E · Subject Intake</span>
+      <span>Case ${d.caseNum}</span>
+    </div>
+    <h1>Subject File</h1>
+    <div class="h-sub">Compiled automatically · no consent obtained · no consent required</div>
+  </header>
+
+  <div class="meta-grid">
+    <div class="row"><span class="lbl">File opened</span><span class="val">${d.stamp}</span></div>
+    <div class="row"><span class="lbl">Case number</span><span class="val">${d.caseNum}</span></div>
+    <div class="row"><span class="lbl">Observation length</span><span class="val">${d.sessionStr}</span></div>
+    <div class="row"><span class="lbl">Compiled by</span><span class="val">This webpage</span></div>
+  </div>
+
+  <div class="fp-block">
+    <div style="font-size:8pt; text-transform:uppercase; letter-spacing:.2em; color:#555; margin-bottom:6px;">Composite Subject ID</div>
+    <div class="fp-id">${d.fpComposite.toUpperCase()}</div>
+    <div>Canvas hash: <b>${d.fpCanvas}</b> · UA hash: <b>${d.fpUA}</b></div>
+    <div style="font-size:8pt; color:#777; margin-top:6px;">Canvas hash: rendering signature from an off-screen draw test. UA hash: browser/engine/platform string. Composite: both, plus screen, CPU, timezone, and GPU — reproducible without cookies, valid across sessions.</div>
+  </div>
+
+  <h2><span class="num">§01</span> Arrival</h2>
+  <div class="field"><span class="k">Arrived at</span><span class="v">${pickField('arrival-time')}</span></div>
+  <div class="field"><span class="k">Local time on device</span><span class="v">${pickField('local-time')}</span></div>
+  <div class="field"><span class="k">Preferred languages</span><span class="v">${pickField('lang')}</span></div>
+  <div class="field"><span class="k">Display mode</span><span class="v">${pickField('color-scheme')}</span></div>
+  <div class="field"><span class="k">Reduced motion requested</span><span class="v">${window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'yes' : 'no'}</span></div>
+  <div class="field"><span class="k">Pages visited before this</span><span class="v">${histDepth > 0 ? (histDepth === 1 ? '1 other page' : histDepth + ' other pages') : 'navigated here directly'}</span></div>
+  <div class="field"><span class="k">Referrer</span><span class="v ${d.referrer ? '' : 'redacted'}">${d.referrer ? escapeHtml(d.referrer) : 'REDACTED — DIRECT NAVIGATION'}</span></div>
+
+  <h2><span class="num">§02</span> Device</h2>
+  <div class="field"><span class="k">Browser</span><span class="v">${pickField('browser')}</span></div>
+  <div class="field"><span class="k">Operating system</span><span class="v">${pickField('os')}</span></div>
+  <div class="field"><span class="k">Screen</span><span class="v">${pickField('screen')}</span></div>
+  <div class="field"><span class="k">Viewport at observation</span><span class="v">${pickField('viewport')}</span></div>
+  <div class="field"><span class="k">CPU cores</span><span class="v">${pickField('cores')}</span></div>
+  <div class="field"><span class="k">Memory</span><span class="v">${pickField('memory')}</span></div>
+  <div class="field"><span class="k">Battery</span><span class="v">${pickField('battery') === '—' ? 'not reported' : pickField('battery') + pickField('charging-state')}</span></div>
+  <div class="field"><span class="k">Connection</span><span class="v">${pickField('connection')}</span></div>
+  <div class="field"><span class="k">GPU</span><span class="v">${pickField('gpu')}</span></div>
+
+  <h2><span class="num">§03</span> Place</h2>
+  <div class="field"><span class="k">Timezone</span><span class="v">${pickField('tz')}</span></div>
+  <div class="field"><span class="k">Approximate city</span><span class="v">${pickField('tz-city')}</span></div>
+  <div class="field"><span class="k">Locale</span><span class="v">${pickField('locale')}</span></div>
+  <div class="field"><span class="k">Default currency</span><span class="v">${pickField('currency')}</span></div>
+  <div class="field"><span class="k">IP address</span><span class="v redacted">XXX.XXX.XXX.XXX</span></div>
+  <div class="field"><span class="k">Street-level location</span><span class="v redacted">AVAILABLE TO PARTNERS</span></div>
+
+  <h2><span class="num">§04</span> Behavioural Observations</h2>
+  <div class="field"><span class="k">Time on page</span><span class="v">${pickField('time-on-page')}</span></div>
+  <div class="field"><span class="k">Cursor distance</span><span class="v">${pickField('mouse-dist')}</span></div>
+  <div class="field"><span class="k">Clicks</span><span class="v">${pickField('click-count')}</span></div>
+  <div class="field"><span class="k">Key presses</span><span class="v">${pickField('key-count')}</span></div>
+  <div class="field"><span class="k">Scroll depth reached</span><span class="v">${pickField('scroll-pct')}</span></div>
+  <div class="field"><span class="k">Scroll reversals</span><span class="v">${pickField('scroll-reversals')}</span></div>
+  <h2><span class="num">§05</span> Peripherals Detected</h2>
+  <div class="field"><span class="k">Cameras present</span><span class="v">${pickField('cams')}</span></div>
+  <div class="field"><span class="k">Microphones present</span><span class="v">${pickField('mics')}</span></div>
+  <div class="field"><span class="k">Speech voices installed</span><span class="v">${pickField('voices')}</span></div>
+  <div class="field"><span class="k">Input modality</span><span class="v">${pickField('touch')}</span></div>
+  <div class="field"><span class="k">Standing permissions</span><span class="v">${pickField('permissions-text')}</span></div>
+
+  <h2><span class="num">§06</span> Attention Profile</h2>
+  <div class="field"><span class="k">Tab departures</span><span class="v">${pickField('away-count')}</span></div>
+  <div class="field"><span class="k">Longest absence</span><span class="v">${pickField('away-longest')}</span></div>
+  <div class="field"><span class="k">Right-click attempts</span><span class="v">${pickField('rclick')}</span></div>
+  <div class="field"><span class="k">Text selections</span><span class="v">${pickField('select-count')}</span></div>
+  <div class="field"><span class="k">Highlighted text clicks</span><span class="v">${pickField('fact-clicks')}</span></div>
+  <div class="field"><span class="k">Section lingered on longest</span><span class="v">${pickField('pause-section')}</span></div>
+  <div class="field"><span class="k">Do Not Track signal</span><span class="v">${navigator.doNotTrack === '1' ? 'enabled — ignored' : navigator.doNotTrack === '0' ? 'disabled' : 'not set'}</span></div>
+  <div class="field"><span class="k">Last copied phrase</span><span class="v">${d.lastCopyText ? '"' + escapeHtml(d.lastCopyText.slice(0, 140)) + '"' : '— none captured —'}</span></div>
+
+  <h2><span class="num">§07</span> Observer's Notebook</h2>
+  <div class="log">${d.notebookEntries}</div>
+
+  <footer>
+    <div><b>Note for the subject:</b> this document contains only data your browser exposed of its own accord during a brief, single visit to one page. No cookies were set. No tracking scripts were loaded. The contents are nonetheless sufficient to identify you with high probability across any other website that bothers to look.</div>
+    <div class="disclaimer">A normal commercial webpage gathers a superset of this information on every visit, and shares it with an average of 28 third parties. This file is reproducible, not exceptional.</div>
+
+    <div class="signature-row">
+      <div class="sig">
+        <div class="sig-name">The Webpage</div>
+        Observing Party
+      </div>
+      <div class="sig">
+        <div class="sig-name" style="font-style:italic; color:#888;">[ subject did not sign ]</div>
+        Subject of Observation
+      </div>
+    </div>
+
+    <div style="margin-top:14px; font-size:7pt; color:#888; text-align:center; letter-spacing:.2em;">
+      STATUS: RETAINED — NO EXPIRATION ON FILE
+    </div>
+    <div style="margin-top:6px; font-size:7pt; color:#888; text-align:center; letter-spacing:.2em;">
+      ▮▮ ${d.fpComposite.toUpperCase()} ▮▮ END OF FILE ▮▮ ${d.caseNum} ▮▮
+    </div>
+  </footer>
+
+  <script>
+    document.title = 'dossier-' + ${JSON.stringify(d.fpComposite)} + '.pdf';
+    setTimeout(() => window.print(), 600);
+  <\/script>
+</body>
+</html>`;
+  }
+
+  function openDossier() {
+    const data = collectDossierData();
+    const html = renderDossierHtml(data);
+    const blob = new Blob([html], { type: 'text/html' });
+    const url = URL.createObjectURL(blob);
+    const w = window.open(url, '_blank');
+    if (!w) alert('Pop-up blocked. Allow pop-ups to view your dossier.');
+    logNote('subject opened their own dossier', true);
+  }
+
+  $('dossierBtn').addEventListener('click', openDossier);
+})();
+</script>
+
+</body>
+</html>
