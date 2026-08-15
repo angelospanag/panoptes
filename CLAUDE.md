@@ -10,6 +10,8 @@ A privacy/surveillance art piece. Visitors scroll through eight acts and see exa
 
 **Never lie. Never bluff.** Every fact shown is real, from a real browser API. No fake server calls, no invented data, no simulated camera access. The piece's credibility is total honesty — break that once and it's broken everywhere.
 
+This binds inferences too. Where a signal is a heuristic, state the measurement, not the conclusion: the page reports the pixel gap a docked panel leaves rather than asserting "you opened developer tools", because a sidebar produces the same gap. Anything that can false-positive gets worded as what was actually observed.
+
 ## Voice
 
 - **Page body:** second person ("you"). One deliberate third-person slip in Act 02's GPU dim line. Nowhere else.
@@ -30,16 +32,21 @@ Quiet surveillance, not horror.
 Eight acts, one `<section>` each, scroll-reveal on intersection:
 
 ```
-00 Arrival         — hero; "Welcome back" on return via localStorage
-01 On Arrival      — arrival time, live clock, languages
-02 The Device      — browser, OS, screen, viewport, CPU, memory, battery, connection, GPU
+00 Arrival         — hero; on return: "Welcome back", open count, furthest section last time
+01 On Arrival      — arrival time, live clock, languages, referrer, colour scheme
+02 The Device      — browser, OS, screen, viewport, CPU, memory, battery, connection, storage quota, GPU
 03 The Place       — timezone, city, locale, currency
 04 What You're Doing — live counters: time, cursor px, clicks, keys, scroll depth
-05 What Is Plugged In — camera/mic count, speech voices, touch points
-06 When You Think I'm Not Looking — tab aways, absences, right-clicks, selections, copy capture
+05 What Is Plugged In — camera/mic count, speech voices, touch points, standing permissions
+06 When You Think I'm Not Looking — tab aways, absences, right-clicks, selections, copy capture, fact clicks, docked-panel gap
 07 The Fingerprint — canvas hash, UA hash, composite DJB2 id
-08 The Point       — the turn; dossier button
+08 The Point       — the turn; skip-to-end callout; dossier button
 ```
+
+Exactly three localStorage keys, all described in the footer note: `_obs_visit`
+(timestamp), `_obs_count` (times opened), `_obs_reached` (`key|label` of furthest
+section, cleared at session start so "last time" stays literal). If you add a key,
+update the footer — visitors do open devtools, and this page now says so.
 
 ## Persistent UI
 

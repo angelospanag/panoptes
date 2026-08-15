@@ -372,15 +372,25 @@
     z-index: 100;
     pointer-events: none;
     letter-spacing: .02em;
+    display: flex;
+    flex-direction: column;
     mask-image: linear-gradient(to top, black 60%, transparent 100%);
     -webkit-mask-image: linear-gradient(to top, black 60%, transparent 100%);
   }
   .notebook .nb-head {
+    flex: 0 0 auto;
     color: var(--ink-faint);
     text-transform: uppercase;
     letter-spacing: .25em;
     margin-bottom: 6px;
     font-size: 9px;
+  }
+  .notebook #nb-log {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column-reverse;
+    overflow: hidden;
   }
   .notebook .nb-line {
     opacity: 0;
@@ -468,6 +478,8 @@
     // Returning visitor check — runs before paint completes
     try {
       const last = localStorage.getItem('_obs_visit');
+      const visit = parseInt(localStorage.getItem('_obs_count') || '0', 10) + 1;
+      const reached = (localStorage.getItem('_obs_reached') || '').split('|')[1];
       if (last) {
         const ago = Date.now() - parseInt(last, 10);
         const days = Math.floor(ago / 86400000);
@@ -478,12 +490,18 @@
         else if (hours >= 1) when = hours === 1 ? 'It has been an hour.' : `It has been ${hours} hours.`;
         else if (mins >= 2) when = `It has been ${mins} minutes.`;
         else when = 'You only just left.';
+        const ordinal = visit % 10 === 1 && visit % 100 !== 11 ? 'st'
+                      : visit % 10 === 2 && visit % 100 !== 12 ? 'nd'
+                      : visit % 10 === 3 && visit % 100 !== 13 ? 'rd' : 'th';
+        let lines = when + '<br>I remembered.';
+        lines += `<br>This is the ${visit}${ordinal} time you have opened this page.`;
+        if (reached) lines += `<br>Last time, I watched you get as far as ${reached}.`;
         document.getElementById('heroLine').innerHTML =
           '<span class="you">Welcome back.</span>';
-        document.getElementById('heroSub').innerHTML =
-          when + '<br>I remembered.';
+        document.getElementById('heroSub').innerHTML = lines;
       }
       localStorage.setItem('_obs_visit', String(Date.now()));
+      localStorage.setItem('_obs_count', String(visit));
     } catch (e) {}
   </script>
   <div class="scroll-cue">↓ scroll</div>
@@ -515,6 +533,7 @@
     <p>Your device has <span class="fact" id="cores">—</span> CPU cores and roughly <span class="fact" id="memory">—</span> of memory.</p>
     <p id="battery-line" style="display:none;">Your battery is at <span class="fact" id="battery">—</span><span id="charging-state"></span>.</p>
     <p>Your internet feels like <span class="fact" id="connection">—</span> from here.</p>
+    <p id="storage-line" style="display:none;">Your browser has already decided this page may write <span class="fact" id="storage-quota">—</span> to your machine without asking you first. Your browser worked that ceiling out from the size of the disk in your machine — a fact about your hardware you never told me, and cannot withhold. I have used less than a hundred bytes of it.</p>
     <p class="dim">A site can ask the graphics card to identify itself. The subject has said: <span class="fact" id="gpu">—</span>. That string alone is often enough to single them out from a crowd.</p>
   </div>
 </section>
@@ -566,9 +585,10 @@
     <p>You have switched tabs or windows <span class="fact" id="away-count">0 times</span>.</p>
     <p>Your longest absence so far was <span class="fact" id="away-longest">0 seconds</span>. <span class="dim" id="away-comment"></span></p>
     <p>You have tried to right-click <span class="fact" id="rclick">0 times</span>. You have selected text on this page <span class="fact" id="select-count">0 times</span>.</p>
-    <p>You clicked on the highlighted text <span class="fact" id="fact-clicks">0 times</span>.</p>
+    <p id="fact-clicks-line" style="display:none;">You reached out and touched the highlighted words — the ones about you — <span class="fact" id="fact-clicks">0 times</span>. They are not links. There was nothing to open.</p>
     <p>You lingered longest on <span class="fact" id="pause-section">—</span>.</p>
     <p id="dnt-line">You <span class="fact" id="dnt-status">—</span>.</p>
+    <p id="devtools-line" style="display:none;">There are <span class="fact" id="devtools-gap">—</span> of your window that this page cannot see into. Something is docked against it — developer tools, most often. Looking for the trick? There isn't one. It is all in view-source, and it was always going to be.</p>
     <p id="copy-line" style="display:none;">At <span class="fact" id="copy-time">—</span> you copied a phrase. I kept it: <em class="fact" id="copy-keep">—</em></p>
     <p class="dim">A page can watch the moment your attention leaves it. It can change its title bar to lure you back. It can pause its tracking so the numbers don't look strange. It can also do the opposite: keep counting the seconds you were gone, and sell that figure to whoever wants to know how distractible you are.</p>
   </div>
@@ -595,6 +615,7 @@
   <div class="act-num" style="color: var(--redact);">08 · THE POINT</div>
   <h2 class="act-title">None of this required <em>permission</em>.</h2>
   <div class="observer">
+    <p id="skip-line" style="display:none;">You got to this section in <span class="fact" id="skip-time">—</span>. You did not read what came before it — you scrolled past it to find the ending. I recorded the whole way down.</p>
     <p>I am a single page. I have set zero cookies. I have phoned no servers. Everything above was visible to me the instant your browser said hello.</p>
     <p>A normal commercial webpage loads between twenty and a hundred third-party scripts before you've finished blinking. Each of them can see what I just showed you. Most of them will also drop a cookie, contact a server, and write you into a profile that they sell.</p>
     <p>That profile knows your device, your place, your habits. Everything I showed you. And a great deal more, because they've been collecting it across thousands of other sites you've visited this year.</p>
@@ -623,7 +644,7 @@
   <div class="footer-note">
     Built as a demonstration. No data left your browser. View source if you'd like to see exactly what was read. Every fact above came from a public web API any site can call.
     <br><br>
-    This page stores a single timestamp in your browser so it can recognise return visits. Nothing else is kept. Nothing leaves your device.
+    This page stores three small things in your browser so it can recognise return visits: when you were last here, how many times you have been, and the furthest section you reached. Nothing else is kept. Nothing leaves your device.
   </div>
 </section>
 
@@ -647,7 +668,10 @@
     DAY_MS: 86400000,
     HOUR_MS: 3600000,
     MIN_MS: 60000,
-    NOTEBOOK_MAX_LINES: 12
+    NOTEBOOK_MAX_LINES: 12,
+    SKIP_TO_END_SEC: 15,
+    SKIP_MIN_SCROLLS: 5,
+    DEVTOOLS_DIFF_PX: 200
   };
 
   // ===== Helpers =====
@@ -657,7 +681,7 @@
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }[c]));
   const fmtTime = (s) => `${Math.floor(s / 60)}:${pad(Math.floor(s % 60), 2)}`;
-  const pickField = (id) => ($(id)?.textContent || '—').trim();
+  const pickField = (id) => escapeHtml(($(id)?.textContent || '—').trim());
 
   // ===== State =====
   const startTime = Date.now();
@@ -676,6 +700,10 @@
   let lastCopy = null;
   let scrollReversals = 0;
   let factClicks = 0;
+  let devtoolsNoted = false;
+  let devtoolsGap = 0;
+  let skippedToEnd = false;
+  let scrollEvents = 0;
   let lastScrollY = 0;
   let lastScrollDir = null;
   const sectionDwells = {};
@@ -713,6 +741,7 @@
     copyKeep: $('copy-keep'),
     scrollReversals: $('scroll-reversals'),
     factClicks: $('fact-clicks'),
+    factClicksLine: $('fact-clicks-line'),
     pauseSection: $('pause-section'),
     // Greeting
     nativeGreeting: $('nativeGreeting')
@@ -753,7 +782,11 @@
 
   document.addEventListener('click', (e) => {
     clicks++; events++;
-    if (e.target.classList.contains('fact')) factClicks++;
+    if (e.target.classList.contains('fact')) {
+      factClicks++;
+      els.factClicksLine.style.display = '';
+      if (factClicks === 1) logNote('subject touched the highlighted words', true);
+    }
   });
   document.addEventListener('keydown', () => { keys++; events++; });
 
@@ -828,6 +861,13 @@
   logNote('subject arrived');
   setTimeout(() => logNote('observing cursor patterns'), 2400);
   let lastSection = null;
+  // Previous visit's furthest section, read once then cleared so this visit tracks its own
+  let prevReached = null;
+  try {
+    prevReached = (localStorage.getItem('_obs_reached') || '').split('|')[1] || null;
+    localStorage.removeItem('_obs_reached');
+  } catch (e) {}
+
   const sectionObserver = new IntersectionObserver((entries) => {
     entries.forEach((e) => {
       if (e.isIntersecting && e.intersectionRatio > TIMING.SECTION_THRESHOLD) {
@@ -835,6 +875,25 @@
         if (num && num.textContent !== lastSection) {
           lastSection = num.textContent;
           logNote('reading: ' + num.textContent.toLowerCase());
+          const key = num.textContent.trim().split('·')[0].trim();
+          try {
+            const stored = localStorage.getItem('_obs_reached');
+            const furthest = stored ? parseInt(stored.split('|')[0], 10) : -1;
+            if (parseInt(key, 10) > furthest) {
+              localStorage.setItem('_obs_reached', key + '|' + (actNames[key] || key));
+            }
+          } catch (err) {}
+          // scrollEvents guard: a reload with restored scroll position lands here
+          // without the subject having scrolled at all
+          if (key === '08' && !skippedToEnd && scrollEvents > TIMING.SKIP_MIN_SCROLLS) {
+            const elapsed = (Date.now() - startTime) / 1000;
+            if (elapsed < TIMING.SKIP_TO_END_SEC) {
+              skippedToEnd = true;
+              $('skip-time').textContent = elapsed.toFixed(1) + ' seconds';
+              $('skip-line').style.display = '';
+              logNote('subject skipped to the ending — ' + elapsed.toFixed(1) + 's in', true);
+            }
+          }
         }
       }
     });
@@ -857,6 +916,18 @@
       stillThereFired = true;
     }
     if (idle < 2) stillThereFired = false;
+
+    // A docked panel shrinks the viewport without shrinking the window.
+    // Usually devtools, but a sidebar does it too — so report the gap, not the cause.
+    const gap = Math.max(window.outerWidth - window.innerWidth,
+                         window.outerHeight - window.innerHeight);
+    if (!devtoolsNoted && gap > TIMING.DEVTOOLS_DIFF_PX) {
+      devtoolsNoted = true;
+      devtoolsGap = gap;
+      $('devtools-gap').textContent = gap + ' px';
+      $('devtools-line').style.display = '';
+      logNote('subject has something docked beside the page — ' + gap + 'px', true);
+    }
   }, TIMING.AMBIENT_TICK_MS);
 
   // ===== HUD =====
@@ -910,12 +981,13 @@
   }, TIMING.HUD_TICK_MS);
 
   window.addEventListener('scroll', () => {
+    scrollEvents++;
     const currentY = window.scrollY;
     const dir = currentY > lastScrollY ? 'down' : currentY < lastScrollY ? 'up' : lastScrollDir;
     if (dir === 'up' && lastScrollDir === 'down') scrollReversals++;
     lastScrollDir = dir;
     lastScrollY = currentY;
-    const sc = currentY / (document.body.scrollHeight - window.innerHeight);
+    const sc = Math.min(1, Math.max(0, currentY / (document.body.scrollHeight - window.innerHeight)));
     if (sc > maxScroll) maxScroll = sc;
   });
 
@@ -1008,8 +1080,19 @@
 
   const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
   $('connection').textContent = conn
-    ? `${conn.effectiveType || 'unknown'} (~${conn.downlink || '?'} Mbps)`
+    ? `${conn.effectiveType || 'unknown'} (~${typeof conn.downlink === 'number' ? conn.downlink : '?'} Mbps)`
     : 'a connection your browser will not describe';
+
+  if (navigator.storage && navigator.storage.estimate) {
+    navigator.storage.estimate().then((est) => {
+      if (typeof est.quota !== 'number' || est.quota <= 0) return;
+      const gb = est.quota / (1024 ** 3);
+      $('storage-quota').textContent = gb >= 1
+        ? `${gb.toFixed(1)} GB`
+        : `${Math.round(est.quota / (1024 ** 2))} MB`;
+      $('storage-line').style.display = '';
+    }).catch(() => {});
+  }
 
   // GPU
   let gpu = 'a graphics card your browser hides';
@@ -1347,6 +1430,11 @@
         ).join('')
       : '<div class="entry redacted">— no annotations recorded —</div>';
 
+    let visitCount = '1';
+    try {
+      visitCount = localStorage.getItem('_obs_count') || '1';
+    } catch (e) {}
+
     return {
       fpComposite, fpCanvas, fpUA,
       caseNum,
@@ -1354,7 +1442,12 @@
       sessionStr,
       notebookEntries,
       referrer: document.referrer,
-      lastCopyText: lastCopy ? lastCopy.text : null
+      lastCopyText: lastCopy ? lastCopy.text : null,
+      visitCount,
+      prevReached,
+      devtoolsOpened: devtoolsNoted,
+      devtoolsGap,
+      skippedToEnd
     };
   }
 
@@ -1603,6 +1696,8 @@
   <div class="field"><span class="k">Reduced motion requested</span><span class="v">${window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'yes' : 'no'}</span></div>
   <div class="field"><span class="k">Pages visited before this</span><span class="v">${histDepth > 0 ? (histDepth === 1 ? '1 other page' : histDepth + ' other pages') : 'navigated here directly'}</span></div>
   <div class="field"><span class="k">Referrer</span><span class="v ${d.referrer ? '' : 'redacted'}">${d.referrer ? escapeHtml(d.referrer) : 'REDACTED — DIRECT NAVIGATION'}</span></div>
+  <div class="field"><span class="k">Times this page opened</span><span class="v">${escapeHtml(d.visitCount)}</span></div>
+  <div class="field"><span class="k">Reached on previous visit</span><span class="v">${d.prevReached ? escapeHtml(d.prevReached) : 'no prior visit on file'}</span></div>
 
   <h2><span class="num">§02</span> Device</h2>
   <div class="field"><span class="k">Browser</span><span class="v">${pickField('browser')}</span></div>
@@ -1613,6 +1708,7 @@
   <div class="field"><span class="k">Memory</span><span class="v">${pickField('memory')}</span></div>
   <div class="field"><span class="k">Battery</span><span class="v">${pickField('battery') === '—' ? 'not reported' : pickField('battery') + pickField('charging-state')}</span></div>
   <div class="field"><span class="k">Connection</span><span class="v">${pickField('connection')}</span></div>
+  <div class="field"><span class="k">Storage quota offered</span><span class="v">${pickField('storage-quota') === '—' ? 'not reported' : pickField('storage-quota')}</span></div>
   <div class="field"><span class="k">GPU</span><span class="v">${pickField('gpu')}</span></div>
 
   <h2><span class="num">§03</span> Place</h2>
@@ -1644,6 +1740,8 @@
   <div class="field"><span class="k">Text selections</span><span class="v">${pickField('select-count')}</span></div>
   <div class="field"><span class="k">Highlighted text clicks</span><span class="v">${pickField('fact-clicks')}</span></div>
   <div class="field"><span class="k">Section lingered on longest</span><span class="v">${pickField('pause-section')}</span></div>
+  <div class="field"><span class="k">Docked panel (devtools or sidebar)</span><span class="v">${d.devtoolsOpened ? 'yes — ' + d.devtoolsGap + ' px of window unaccounted for' : 'not detected'}</span></div>
+  <div class="field"><span class="k">Skipped to ending</span><span class="v">${d.skippedToEnd ? 'yes — reached §08 without reading' : 'no'}</span></div>
   <div class="field"><span class="k">Do Not Track signal</span><span class="v">${navigator.doNotTrack === '1' ? 'enabled — ignored' : navigator.doNotTrack === '0' ? 'disabled' : 'not set'}</span></div>
   <div class="field"><span class="k">Last copied phrase</span><span class="v">${d.lastCopyText ? '"' + escapeHtml(d.lastCopyText.slice(0, 140)) + '"' : '— none captured —'}</span></div>
 
