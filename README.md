@@ -1,4 +1,4 @@
-# panoptes
+# Panoptes
 
 Πανόπτης — the one whose eyes never all close at once.
 
